@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Провайдер виджета TickerWidget.
+    android:initialLayout обязан совпадать с R.layout.widget_ticker, который использует TickerWidget.kt.
+    Пропорции картинки виджета: ширина 760, высота 28 + 92 на каждый актив (для 9 активов 856).
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/widget_ticker"
+    android:minWidth="250dp"
+    android:minHeight="280dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="200dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
