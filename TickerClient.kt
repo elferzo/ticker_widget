@@ -18,6 +18,7 @@ object TickerClient {
     const val PREFS = "ticker_prefs"
     private const val KEY_URL = "server_url"
     private const val KEY_TOKEN = "api_token"
+    private const val KEY_HIDDEN = "hidden_symbols"
 
     const val DEFAULT_URL = "http://178.208.86.99:8081"
 
@@ -49,6 +50,17 @@ object TickerClient {
     fun token(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_TOKEN, "") ?: ""
+
+    /** Тикеры, которые пользователь снял галочкой. Новые активы с сервера показываются по умолчанию. */
+    fun hidden(ctx: Context): Set<String> =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_HIDDEN, emptySet())?.toSet() ?: emptySet()
+
+    fun setHidden(ctx: Context, symbols: Set<String>) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet(KEY_HIDDEN, HashSet(symbols))
+            .apply()
+    }
 
     fun normalize(url: String): String {
         var u = url.trim()

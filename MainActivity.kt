@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var btnCheck: Button
     private lateinit var btnSave: Button
+    private lateinit var assetBox: LinearLayout
 
     private val ui = Handler(Looper.getMainLooper())
 
@@ -91,6 +93,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 TickerStore.clear(this@MainActivity)
                 TickerWidget.drawAll(this@MainActivity)
+                buildAssetList()
                 say("Локальные данные очищены. Виджет покажет «Нет данных».")
             }
         })
@@ -101,6 +104,10 @@ class MainActivity : Activity() {
                 setOnClickListener { openExactAlarmSettings() }
             })
         }
+
+        root.addView(label("Что показывать на виджете"))
+        assetBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(assetBox)
 
         status = TextView(this).apply {
             textSize = 13f
@@ -125,11 +132,42 @@ class MainActivity : Activity() {
         btnSave.setOnClickListener { onSave() }
 
         showState()
+        buildAssetList()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) showState()
+        if (::status.isInitialized) {
+            showState()
+            buildAssetList()
+        }
+    }
+
+    /** Галочки по активам из последнего ответа сервера. Выбор действует сразу. */
+    private fun buildAssetList() {
+        assetBox.removeAllViews()
+        val snap = TickerStore.load(this)
+        if (snap == null || snap.assets.isEmpty()) {
+            assetBox.addView(TextView(this).apply {
+                text = "Список появится после первой загрузки котировок."
+                textSize = 13f
+            })
+            return
+        }
+        val hidden = TickerClient.hidden(this).toMutableSet()
+        for (a in snap.assets) {
+            val title = if (a.name.isNotEmpty() && !a.name.equals(a.label, ignoreCase = true))
+                "${a.label} · ${a.name}" else a.label
+            assetBox.addView(CheckBox(this).apply {
+                text = title
+                isChecked = a.symbol !in hidden
+                setOnCheckedChangeListener { _, on ->
+                    if (on) hidden.remove(a.symbol) else hidden.add(a.symbol)
+                    TickerClient.setHidden(this@MainActivity, hidden)
+                    TickerWidget.drawAll(this@MainActivity)
+                }
+            })
+        }
     }
 
     // ── Действия ──────────────────────────────────────────────────────────
@@ -167,6 +205,7 @@ class MainActivity : Activity() {
                 val ok = TickerClient.refresh(this)
                 ui.post {
                     TickerWidget.drawAll(this)
+                    buildAssetList()
                     if (ok) {
                         busy(false, "Готово. Котировки загружены, виджет обновлён.\n\n" + stateText())
                     } else {

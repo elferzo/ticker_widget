@@ -62,7 +62,7 @@ class TickerWidget : AppWidgetProvider() {
             val ids = awm.getAppWidgetIds(ComponentName(context, TickerWidget::class.java))
             if (ids.isEmpty()) return
 
-            val bmp = buildBitmap(TickerStore.load(context))
+            val bmp = buildBitmap(context, TickerStore.load(context))
             val tap = refreshIntent(context)
             for (id in ids) {
                 val rv = RemoteViews(context.packageName, R.layout.widget_ticker)
@@ -111,8 +111,9 @@ class TickerWidget : AppWidgetProvider() {
 
         // ── Отрисовка ────────────────────────────────────────────────────
 
-        fun buildBitmap(snap: TickerStore.Snapshot?): Bitmap {
-            val assets = snap?.assets ?: emptyList()
+        fun buildBitmap(ctx: Context, snap: TickerStore.Snapshot?): Bitmap {
+            val hidden = TickerClient.hidden(ctx)
+            val assets = (snap?.assets ?: emptyList()).filter { it.symbol !in hidden }
             val rows = if (assets.isEmpty()) 3 else assets.size
             val h = (HEAD_H + PAD_Y * 2f + ROW_H * rows).toInt()
 
@@ -127,7 +128,11 @@ class TickerWidget : AppWidgetProvider() {
             c.drawRoundRect(RectF(0f, 0f, W.toFloat(), h.toFloat()), 38f, 38f, bg)
 
             if (snap == null) {
-                drawEmpty(c, h)
+                drawEmpty(c, h, "Нет данных", "Откройте приложение ticker и введите токен")
+                return bmp
+            }
+            if (assets.isEmpty()) {
+                drawEmpty(c, h, "Ничего не выбрано", "Отметьте котировки в приложении ticker")
                 return bmp
             }
 
@@ -142,7 +147,7 @@ class TickerWidget : AppWidgetProvider() {
             // Заголовок «ticker» и линия под ним, как у панели Garmin.
             val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = UP
-                textSize = 28f
+                textSize = 24f
                 typeface = Typeface.MONOSPACE
             }
             // «____ticker______»: надпись посреди линии.
@@ -152,10 +157,10 @@ class TickerWidget : AppWidgetProvider() {
             }
             val tw = title.measureText("ticker")
             val lx = PAD_X + 36f
-            val ly = 26f
-            c.drawLine(PAD_X, ly, lx - 10f, ly, rule)
-            c.drawText("ticker", lx, ly + 9f, title)
-            c.drawLine(lx + tw + 10f, ly, W - PAD_X, ly, rule)
+            val ly = 36f
+            c.drawLine(PAD_X, ly, lx - 4f, ly, rule)
+            c.drawText("ticker", lx, ly - 3f, title)
+            c.drawLine(lx + tw + 4f, ly, W - PAD_X, ly, rule)
 
             for (i in assets.indices) {
                 val top = HEAD_H + PAD_Y + i * ROW_H
@@ -167,20 +172,20 @@ class TickerWidget : AppWidgetProvider() {
             return bmp
         }
 
-        private fun drawEmpty(c: Canvas, h: Int) {
+        private fun drawEmpty(c: Canvas, h: Int, line1: String, line2: String) {
             val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 36f
+                textSize = 31f
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.DEFAULT_BOLD
             }
             val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = GRAY
-                textSize = 24f
+                textSize = 20f
                 textAlign = Paint.Align.CENTER
             }
-            c.drawText("Нет данных", W / 2f, h / 2f - 6f, p1)
-            c.drawText("Откройте приложение ticker и введите токен", W / 2f, h / 2f + 34f, p2)
+            c.drawText(line1, W / 2f, h / 2f - 6f, p1)
+            c.drawText(line2, W / 2f, h / 2f + 34f, p2)
         }
 
         private fun drawRow(c: Canvas, a: TickerStore.Asset, top: Float, phoneAge: Long) {
@@ -195,22 +200,22 @@ class TickerWidget : AppWidgetProvider() {
             val textX = PAD_X + iconR * 2f + 18f
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 31f
+                textSize = 26f
                 typeface = Typeface.DEFAULT_BOLD
             }
             val hasName = a.name.isNotEmpty() && !a.name.equals(a.label, ignoreCase = true)
-            val labelY = if (hasName) cy - 3f else cy + 11f
+            val labelY = if (hasName) cy - 3f else cy + 9f
             c.drawText(a.label, textX, labelY, labelPaint)
             if (hasName) {
                 val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = GRAY
-                    textSize = 22f
+                    textSize = 19f
                 }
-                c.drawText(a.name, textX, cy + 26f, namePaint)
+                c.drawText(a.name, textX, cy + 22f, namePaint)
             }
             if (stale) {
                 val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AMBER }
-                c.drawCircle(textX + labelPaint.measureText(a.label) + 14f, cy - 16f, 5f, dot)
+                c.drawCircle(textX + labelPaint.measureText(a.label) + 14f, cy - 14f, 4.5f, dot)
             }
 
             // Мини-график 24 ч.
@@ -227,7 +232,7 @@ class TickerWidget : AppWidgetProvider() {
             val right = W - PAD_X
             val pricePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 32f
+                textSize = 27f
                 typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.RIGHT
                 if (stale) alpha = 170
@@ -238,7 +243,7 @@ class TickerWidget : AppWidgetProvider() {
             } else {
                 c.drawText(fmtPrice(a.price, a.decimals, a.kind), right, cy - 2f, pricePaint)
             }
-            drawChange(c, a.change, right, cy + 28f)
+            drawChange(c, a.change, right, cy + 24f)
         }
 
         private fun drawChange(c: Canvas, change: Double?, right: Float, baseline: Float) {
@@ -252,7 +257,7 @@ class TickerWidget : AppWidgetProvider() {
             val text = String.format(Locale.forLanguageTag("ru-RU"), "%.2f%%", abs(change))
             val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
-                textSize = 24f
+                textSize = 20f
                 typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.RIGHT
             }
@@ -261,7 +266,7 @@ class TickerWidget : AppWidgetProvider() {
 
             // Треугольник слева от процента.
             val tw = tp.measureText(text)
-            val s = 15f
+            val s = 13f
             val x = right - tw - 10f - s
             val tri = Path()
             if (change > 0.0) {
