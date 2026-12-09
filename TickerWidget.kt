@@ -42,7 +42,7 @@ class TickerWidget : AppWidgetProvider() {
         private const val STALE_SEC = 60 * 60L
 
         // Размеры в пикселях битмапа. Ширина фиксирована, высота зависит от числа активов.
-        private const val BG_ALPHA = 120
+        private const val BG_ALPHA = 0
         const val W = 760
         private const val ROW_H = 92f
         private const val PAD_X = 24f
@@ -125,13 +125,6 @@ class TickerWidget : AppWidgetProvider() {
                 style = Paint.Style.FILL
             }
             c.drawRoundRect(RectF(0f, 0f, W.toFloat(), h.toFloat()), 38f, 38f, bg)
-            // Тонкая светлая рамка, как у панели Garmin.
-            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(70, 255, 255, 255)
-                style = Paint.Style.STROKE
-                strokeWidth = 2f
-            }
-            c.drawRoundRect(RectF(1f, 1f, W - 1f, h - 1f), 37f, 37f, edge)
 
             if (snap == null) {
                 drawEmpty(c, h)
@@ -152,12 +145,17 @@ class TickerWidget : AppWidgetProvider() {
                 textSize = 28f
                 typeface = Typeface.MONOSPACE
             }
-            c.drawText("ticker", PAD_X, 34f, title)
+            // «____ticker______»: надпись посреди линии.
             val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(110, 200, 205, 215)
+                color = Color.argb(150, 200, 205, 215)
                 strokeWidth = 2f
             }
-            c.drawLine(PAD_X, 42f, W - PAD_X, 42f, rule)
+            val tw = title.measureText("ticker")
+            val lx = PAD_X + 36f
+            val ly = 26f
+            c.drawLine(PAD_X, ly, lx - 10f, ly, rule)
+            c.drawText("ticker", lx, ly + 9f, title)
+            c.drawLine(lx + tw + 10f, ly, W - PAD_X, ly, rule)
 
             for (i in assets.indices) {
                 val top = HEAD_H + PAD_Y + i * ROW_H
