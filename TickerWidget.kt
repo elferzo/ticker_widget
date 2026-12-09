@@ -42,10 +42,12 @@ class TickerWidget : AppWidgetProvider() {
         private const val STALE_SEC = 60 * 60L
 
         // Размеры в пикселях битмапа. Ширина фиксирована, высота зависит от числа активов.
-        private const val W = 760
+        private const val BG_ALPHA = 120
+        const val W = 760
         private const val ROW_H = 92f
         private const val PAD_X = 24f
         private const val PAD_Y = 14f
+        private const val HEAD_H = 44f
 
         private val UP = Color.parseColor("#4CAF50")
         private val DOWN = Color.parseColor("#E53935")
@@ -112,17 +114,24 @@ class TickerWidget : AppWidgetProvider() {
         fun buildBitmap(snap: TickerStore.Snapshot?): Bitmap {
             val assets = snap?.assets ?: emptyList()
             val rows = if (assets.isEmpty()) 3 else assets.size
-            val h = (PAD_Y * 2f + ROW_H * rows).toInt()
+            val h = (HEAD_H + PAD_Y * 2f + ROW_H * rows).toInt()
 
             val bmp = Bitmap.createBitmap(W, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
 
             // Тёмная скруглённая карточка.
             val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(236, 0x12, 0x16, 0x1C)
+                color = Color.argb(BG_ALPHA, 0x0B, 0x0E, 0x14)
                 style = Paint.Style.FILL
             }
             c.drawRoundRect(RectF(0f, 0f, W.toFloat(), h.toFloat()), 38f, 38f, bg)
+            // Тонкая светлая рамка, как у панели Garmin.
+            val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(70, 255, 255, 255)
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+            }
+            c.drawRoundRect(RectF(1f, 1f, W - 1f, h - 1f), 37f, 37f, edge)
 
             if (snap == null) {
                 drawEmpty(c, h)
@@ -137,8 +146,21 @@ class TickerWidget : AppWidgetProvider() {
                 strokeWidth = 1.5f
             }
 
+            // Заголовок «ticker» и линия под ним, как у панели Garmin.
+            val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = UP
+                textSize = 28f
+                typeface = Typeface.MONOSPACE
+            }
+            c.drawText("ticker", PAD_X, 34f, title)
+            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(110, 200, 205, 215)
+                strokeWidth = 2f
+            }
+            c.drawLine(PAD_X, 42f, W - PAD_X, 42f, rule)
+
             for (i in assets.indices) {
-                val top = PAD_Y + i * ROW_H
+                val top = HEAD_H + PAD_Y + i * ROW_H
                 drawRow(c, assets[i], top, phoneAge)
                 if (i < assets.size - 1) {
                     c.drawLine(PAD_X, top + ROW_H, W - PAD_X, top + ROW_H, divider)
